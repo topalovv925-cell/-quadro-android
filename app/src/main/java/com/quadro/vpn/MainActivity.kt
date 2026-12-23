@@ -45,7 +45,7 @@ import com.quadro.vpn.ui.theme.QuadroGoldLight
 import com.quadro.vpn.ui.theme.QuadroGreen
 import com.quadro.vpn.ui.theme.QuadroTheme
 import android.widget.Toast
-import com.quadro.vpn.data.network.SubscriptionFetcher
+import com.quadro.vpn.core.network.SubscriptionFetcher
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -356,16 +356,21 @@ fun ServersScreen(
 
         if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
             isLoading = true
-            scope.launch {
-                val result = SubscriptionFetcher.fetch(trimmed)
+                        scope.launch {
+                val result = SubscriptionFetcher.fetchFromUrl(trimmed)
                 isLoading = false
-                if (result.isNotEmpty()) {
-                    onAddServers(result)
-                    Toast.makeText(context, "Добавлено серверов: ${result.size}", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(context, "Не удалось загрузить подписку", Toast.LENGTH_LONG).show()
+                result.onSuccess { nodes ->
+                    if (nodes.isNotEmpty()) {
+                        onAddServers(nodes)
+                        Toast.makeText(context, "Добавлено серверов: ${nodes.size}", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "Подписка пуста", Toast.LENGTH_LONG).show()
+                    }
+                }.onFailure { err ->
+                    Toast.makeText(context, "Ошибка: ${err.message ?: "не удалось загрузить"}", Toast.LENGTH_LONG).show()
                 }
             }
+
         } else {
             val single = LinkParser.parseSingle(trimmed)
             if (single != null) {
