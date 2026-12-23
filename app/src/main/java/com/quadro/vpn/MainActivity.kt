@@ -326,13 +326,45 @@ fun HomeScreen(
 fun ServersScreen(
     servers: List<ServerNode>,
     selectedServerId: String?,
-    onAddServer: (ServerNode) -> Unit,
+    onAddServers: (List<ServerNode>) -> Unit,
+    onDeleteServer: (String) -> Unit,
     onSelectServer: (String) -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
+
     var search by remember { mutableStateOf("") }
     var showAddDialog by remember { mutableStateOf(false) }
     var inputUrl by remember { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(false) }
+
+    fun handleImport(rawText: String) {
+        val trimmed = rawText.trim()
+        if (trimmed.isEmpty()) return
+
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+            isLoading = true
+            scope.launch {
+                val result = SubscriptionFetcher.fetch(trimmed)
+                isLoading = false
+                if (result.isNotEmpty()) {
+                    onAddServers(result)
+                    Toast.makeText(context, "Добавлено серверов: ${result.size}", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "Не удалось загрузить подписку", Toast.LENGTH_LONG).show()
+                }
+            }
+        } else {
+            val single = LinkParser.parseSingle(trimmed)
+            if (single != null) {
+                onAddServers(listOf(single))
+                Toast.makeText(context, "Сервер добавлен", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "Неверный формат ссылки или ключа", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     val filtered = servers.filter {
         search.isBlank() || it.name.contains(search, ignoreCase = true)
@@ -356,18 +388,26 @@ fun ServersScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "${servers.size} серверов",
+                    text = if (isLoading) "Загрузка подписки..." else "${servers.size} серверов",
                     fontSize = 12.sp,
-                    color = Color.Gray
+                    color = if (isLoading) MaterialTheme.colorScheme.primary else Color.Gray
                 )
             }
-            IconButton(
-                onClick = { showAddDialog = true },
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Добавить", tint = Color.Black)
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(28.dp),
+                    strokeWidth = 2.5.dp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            } else {
+                IconButton(
+                    onClick = { showAddDialog = true },
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Добавить", tint = Color.Black)
+                }
             }
         }
 
@@ -408,7 +448,7 @@ fun ServersScreen(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Вставьте ссылку на провайдера или конфигурацию сервера",
+                    text = "Вставьте ссылку на подписку (https://...) или ключ сервера",
                     fontSize = 13.sp,
                     color = Color.Gray,
                     textAlign = TextAlign.Center
@@ -426,7 +466,7 @@ fun ServersScreen(
                     OutlinedButton(
                         onClick = {
                             val clipText = clipboard.getText()?.text ?: ""
-                            LinkParser.parseSingle(clipText)?.let { onAddServer(it) }
+                            handleImport(clipText)
                         },
                         shape = RoundedCornerShape(12.dp)
                     ) {
@@ -469,8 +509,21 @@ fun ServersScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            if (isSelected) {
-                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (isSelected) {
+                                    Icon(
+                                        Icons.Default.CheckCircle,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                IconButton(onClick = { onDeleteServer(node.id) }) {
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = "Удалить",
+                                        tint = Color.Gray
+                                    )
+                                }
                             }
                         }
                     }
@@ -482,19 +535,19 @@ fun ServersScreen(
     if (showAddDialog) {
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("Добавить ключ") },
+            title = { Text("Добавить подписку или ключ") },
             text = {
                 OutlinedTextField(
                     value = inputUrl,
                     onValueChange = { inputUrl = it },
-                    placeholder = { Text("vless://... или hysteria2://...") },
+                    placeholder = { Text("https://... или vless://...") },
                     singleLine = false,
                     maxLines = 4
                 )
             },
             confirmButton = {
                 Button(onClick = {
-                    LinkParser.parseSingle(inputUrl)?.let { onAddServer(it) }
+                    handleImport(inputUrl)
                     inputUrl = ""
                     showAddDialog = false
                 }) {
