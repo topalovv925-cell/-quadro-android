@@ -44,6 +44,9 @@ import com.quadro.vpn.ui.theme.QuadroGold
 import com.quadro.vpn.ui.theme.QuadroGoldLight
 import com.quadro.vpn.ui.theme.QuadroGreen
 import com.quadro.vpn.ui.theme.QuadroTheme
+import android.widget.Toast
+import com.quadro.vpn.data.network.SubscriptionFetcher
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
