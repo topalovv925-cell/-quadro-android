@@ -88,16 +88,23 @@ class MainActivity : ComponentActivity() {
                                     storage.saveSelectedServerId(it)
                                 },
                                 onGoServers = { selectedTab = 1 }
-                            )
-                            1 -> ServersScreen(
+                            )                             1 -> ServersScreen(
                                 servers = servers,
                                 selectedServerId = selectedServerId,
-                                onAddServer = { node ->
-                                    servers.add(node)
+                                onAddServers = { newNodes ->
+                                    servers.addAll(newNodes)
                                     storage.saveServers(servers)
-                                    if (selectedServerId == null) {
-                                        selectedServerId = node.id
-                                        storage.saveSelectedServerId(node.id)
+                                    if (selectedServerId == null && newNodes.isNotEmpty()) {
+                                        selectedServerId = newNodes.first().id
+                                        storage.saveSelectedServerId(selectedServerId)
+                                    }
+                                },
+                                onDeleteServer = { id ->
+                                    servers.removeAll { it.id == id }
+                                    storage.saveServers(servers)
+                                    if (selectedServerId == id) {
+                                        selectedServerId = servers.firstOrNull()?.id
+                                        storage.saveSelectedServerId(selectedServerId)
                                     }
                                 },
                                 onSelectServer = {
@@ -106,6 +113,7 @@ class MainActivity : ComponentActivity() {
                                     selectedTab = 0
                                 }
                             )
+
                             2 -> SettingsScreen(
                                 settings = settings,
                                 onUpdate = {
