@@ -1,5 +1,6 @@
 package com.quadro.vpn.core.network
 
+import android.os.Build
 import com.quadro.vpn.core.parser.LinkParser
 import com.quadro.vpn.data.model.ServerNode
 import kotlinx.coroutines.Dispatchers
@@ -16,15 +17,25 @@ object SubscriptionFetcher {
         .followRedirects(true)
         .build()
 
-    suspend fun fetchFromUrl(url: String, providerId: String = "sub"): Result<List<ServerNode>> =
+    suspend fun fetchFromUrl(
+        url: String,
+        providerId: String = "sub",
+        deviceId: String? = null
+    ): Result<List<ServerNode>> =
         withContext(Dispatchers.IO) {
             try {
-                val request = Request.Builder()
+                val requestBuilder = Request.Builder()
                     .url(url.trim())
                     .header("User-Agent", "Quadro/1.0.0/android")
-                    .build()
+                    .header("X-Device-OS", "Android")
+                    .header("X-Ver-OS", Build.VERSION.RELEASE ?: "13")
+                    .header("X-Device-Model", "${Build.MANUFACTURER} ${Build.MODEL}")
 
-                client.newCall(request).execute().use { response ->
+                if (!deviceId.isNullOrBlank()) {
+                    requestBuilder.header("X-HWID", deviceId)
+                }
+
+                client.newCall(requestBuilder.build()).execute().use { response ->
                     if (!response.isSuccessful) {
                         return@withContext Result.failure(
                             Exception("Ошибка сервера: HTTP ${response.code}")
