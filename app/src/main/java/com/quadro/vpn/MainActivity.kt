@@ -39,6 +39,7 @@ import com.quadro.vpn.core.vpn.QuadroVpnService
 import com.quadro.vpn.data.model.AppSettings
 import com.quadro.vpn.data.model.AppThemeMode
 import com.quadro.vpn.data.model.ServerNode
+import com.quadro.vpn.data.storage.QuadroStorage
 import com.quadro.vpn.ui.theme.QuadroGold
 import com.quadro.vpn.ui.theme.QuadroGoldLight
 import com.quadro.vpn.ui.theme.QuadroGreen
@@ -48,10 +49,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            var settings by remember { mutableStateOf(AppSettings()) }
+            val context = LocalContext.current
+            val storage = remember { QuadroStorage(context) }
+
+            var settings by remember { mutableStateOf(storage.loadSettings()) }
             var selectedTab by remember { mutableIntStateOf(0) }
-            val servers = remember { mutableStateListOf<ServerNode>() }
-            var selectedServerId by remember { mutableStateOf<String?>(null) }
+            val servers = remember {
+                mutableStateListOf<ServerNode>().apply {
+                    addAll(storage.loadServers())
+                }
+            }
+            var selectedServerId by remember { mutableStateOf(storage.loadSelectedServerId()) }
 
             QuadroTheme(mode = settings.themeMode, amoled = settings.amoledBlack) {
                 Scaffold(
@@ -72,7 +80,10 @@ class MainActivity : ComponentActivity() {
                             0 -> HomeScreen(
                                 servers = servers,
                                 selectedServerId = selectedServerId,
-                                onSelectServer = { selectedServerId = it },
+                                onSelectServer = {
+                                    selectedServerId = it
+                                    storage.saveSelectedServerId(it)
+                                },
                                 onGoServers = { selectedTab = 1 }
                             )
                             1 -> ServersScreen(
@@ -80,16 +91,24 @@ class MainActivity : ComponentActivity() {
                                 selectedServerId = selectedServerId,
                                 onAddServer = { node ->
                                     servers.add(node)
-                                    if (selectedServerId == null) selectedServerId = node.id
+                                    storage.saveServers(servers)
+                                    if (selectedServerId == null) {
+                                        selectedServerId = node.id
+                                        storage.saveSelectedServerId(node.id)
+                                    }
                                 },
                                 onSelectServer = {
                                     selectedServerId = it
+                                    storage.saveSelectedServerId(it)
                                     selectedTab = 0
                                 }
                             )
                             2 -> SettingsScreen(
                                 settings = settings,
-                                onUpdate = { settings = it }
+                                onUpdate = {
+                                    settings = it
+                                    storage.saveSettings(it)
+                                }
                             )
                         }
                     }
@@ -265,13 +284,13 @@ fun HomeScreen(
                     ) {
                         Column {
                             Text(
-                                text = "${activeServer.flag} ${activeServer.name}",
+                                text = "${activeServer.flag}${activeServer.name}",
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 15.sp
                             )
                             Text(
-                                text = "${activeServer.protocol} · ${activeServer.transport} · ${activeServer.security}",
+                                text = "${activeServer.protocol} · ${activeServer.transport} ·${activeServer.security}",
                                 color = MaterialTheme.colorScheme.primary,
                                 fontSize = 12.sp
                             )
@@ -440,12 +459,12 @@ fun ServersScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "${node.flag} ${node.name}",
+                                    text = "${node.flag}${node.name}",
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "${node.protocol} · ${node.transport} · ${node.security}",
+                                    text = "${node.protocol} · ${node.transport} ·${node.security}",
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -550,90 +569,4 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(14.dp)) {
                     SettingsToggleRow(
                         title = "Kill Switch",
-                        checked = settings.killSwitch,
-                        onCheckedChange = { onUpdate(settings.copy(killSwitch = it)) }
-                    )
-                    SettingsToggleRow(
-                        title = "Разрешить LAN",
-                        checked = settings.allowLan,
-                        onCheckedChange = { onUpdate(settings.copy(allowLan = it)) }
-                    )
-                    SettingsToggleRow(
-                        title = "Доступ через хотспот",
-                        checked = settings.hotspotEnabled,
-                        onCheckedChange = { onUpdate(settings.copy(hotspotEnabled = it)) }
-                    )
-                }
-            }
-        }
-
-        item {
-            Text("ТУННЕЛЬ", fontSize = 11.sp, color = Color.Gray, letterSpacing = 1.sp)
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    SettingsToggleRow(
-                        title = "Мультиплексирование (Mux)",
-                        checked = settings.muxEnabled,
-                        onCheckedChange = { onUpdate(settings.copy(muxEnabled = it)) }
-                    )
-                    SettingsToggleRow(
-                        title = "Блокировать UDP",
-                        checked = settings.blockUdp,
-                        onCheckedChange = { onUpdate(settings.copy(blockUdp = it)) }
-                    )
-                    SettingsToggleRow(
-                        title = "routeOnly (сниффинг)",
-                        checked = settings.routeOnly,
-                        onCheckedChange = { onUpdate(settings.copy(routeOnly = it)) }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingsToggleRow(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(text = title, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-}
-
-@Composable
-fun QuadroBottomBar(selectedTab: Int, onSelect: (Int) -> Unit) {
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-        NavigationBarItem(
-            selected = selectedTab == 0,
-            onClick = { onSelect(0) },
-            icon = { Icon(Icons.Default.Home, contentDescription = null) },
-            label = { Text("Главная") }
-        )
-        NavigationBarItem(
-            selected = selectedTab == 1,
-            onClick = { onSelect(1) },
-            icon = { Icon(Icons.Default.Dns, contentDescription = null) },
-            label = { Text("Сервера") }
-        )
-        NavigationBarItem(
-            selected = selectedTab == 2,
-            onClick = { onSelect(2) },
-            icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-            label = { Text("Настройки") }
-        )
-    }
-}
+                        checked = settings
