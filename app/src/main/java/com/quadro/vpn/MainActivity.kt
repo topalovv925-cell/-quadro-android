@@ -356,8 +356,15 @@ fun ServersScreen(
 
         if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
             isLoading = true
-                        scope.launch {
-                val result = SubscriptionFetcher.fetchFromUrl(trimmed)
+                                    val deviceId = android.provider.Settings.Secure.getString(
+                context.contentResolver,
+                android.provider.Settings.Secure.ANDROID_ID
+            ) ?: "quadro-android-device"
+
+            scope.launch {
+                val result = SubscriptionFetcher.fetchFromUrl(trimmed, deviceId = deviceId)
+                
+                
                 isLoading = false
                 result.onSuccess { nodes ->
                     if (nodes.isNotEmpty()) {
