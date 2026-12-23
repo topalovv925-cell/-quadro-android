@@ -507,4 +507,133 @@ fun SettingsScreen(
                 text = "Настройки",
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
-          
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
+
+        item {
+            Text("ОФОРМЛЕНИЕ", fontSize = 11.sp, color = Color.Gray, letterSpacing = 1.sp)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text("Тема оформления", fontWeight = FontWeight.Medium)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AppThemeMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = settings.themeMode == mode,
+                                onClick = { onUpdate(settings.copy(themeMode = mode)) },
+                                label = { Text(mode.title.split(" ").first(), fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SettingsToggleRow(
+                        title = "AMOLED чёрный",
+                        checked = settings.amoledBlack,
+                        onCheckedChange = { onUpdate(settings.copy(amoledBlack = it)) }
+                    )
+                }
+            }
+        }
+
+        item {
+            Text("СОЕДИНЕНИЕ", fontSize = 11.sp, color = Color.Gray, letterSpacing = 1.sp)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    SettingsToggleRow(
+                        title = "Kill Switch",
+                        checked = settings.killSwitch,
+                        onCheckedChange = { onUpdate(settings.copy(killSwitch = it)) }
+                    )
+                    SettingsToggleRow(
+                        title = "Разрешить LAN",
+                        checked = settings.allowLan,
+                        onCheckedChange = { onUpdate(settings.copy(allowLan = it)) }
+                    )
+                    SettingsToggleRow(
+                        title = "Доступ через хотспот",
+                        checked = settings.hotspotEnabled,
+                        onCheckedChange = { onUpdate(settings.copy(hotspotEnabled = it)) }
+                    )
+                }
+            }
+        }
+
+        item {
+            Text("ТУННЕЛЬ", fontSize = 11.sp, color = Color.Gray, letterSpacing = 1.sp)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    SettingsToggleRow(
+                        title = "Мультиплексирование (Mux)",
+                        checked = settings.muxEnabled,
+                        onCheckedChange = { onUpdate(settings.copy(muxEnabled = it)) }
+                    )
+                    SettingsToggleRow(
+                        title = "Блокировать UDP",
+                        checked = settings.blockUdp,
+                        onCheckedChange = { onUpdate(settings.copy(blockUdp = it)) }
+                    )
+                    SettingsToggleRow(
+                        title = "routeOnly (сниффинг)",
+                        checked = settings.routeOnly,
+                        onCheckedChange = { onUpdate(settings.copy(routeOnly = it)) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = title, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+fun QuadroBottomBar(selectedTab: Int, onSelect: (Int) -> Unit) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+        NavigationBarItem(
+            selected = selectedTab == 0,
+            onClick = { onSelect(0) },
+            icon = { Icon(Icons.Default.Home, contentDescription = null) },
+            label = { Text("Главная") }
+        )
+        NavigationBarItem(
+            selected = selectedTab == 1,
+            onClick = { onSelect(1) },
+            icon = { Icon(Icons.Default.Dns, contentDescription = null) },
+            label = { Text("Сервера") }
+        )
+        NavigationBarItem(
+            selected = selectedTab == 2,
+            onClick = { onSelect(2) },
+            icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+            label = { Text("Настройки") }
+        )
+    }
+}
